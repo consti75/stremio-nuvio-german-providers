@@ -169,4 +169,12 @@ Nach Änderungen an `src/` oder `shared/`: `node build.js` ausführen und den Co
   - Interaktive `/configure`-Oberfläche mit URL-Konfiguration, Sortierung, Filtern & Duplikat-Filter (`lib/config.js`)
   - 3 neue Provider: **`moflix`** (`src/moflix/`), **`kinoger`** (`src/kinoger/`), **`flixitv`** (`src/flixitv/`)
 
+---
+
+## Projekt unterstützen
+
+Wenn dir dieses Projekt gefällt und du meine Arbeit unterstützen möchtest, freue ich mich über eine kleine Spende – das ist natürlich komplett freiwillig und absolut kein Muss:
+
+<a href="https://ko-fi.com/consti75"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support on Ko-fi"/></a>
+
 > *Dieses Projekt hostet keine Video-Inhalte und umgeht keine DRM- oder Anti-Bot-Systeme (z. B. werden Cloudflare-/Turnstile-/reCAPTCHA-geschützte Seiten wie Doodstream bewusst nicht umgangen).*
