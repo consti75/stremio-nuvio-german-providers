@@ -1,0 +1,6 @@
+node_modules/
+.env
+.tmdb_key
+*.key
+*.log
+npm-debug.log*

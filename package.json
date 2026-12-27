@@ -1,0 +1,31 @@
+{
+  "name": "stremio-nuvio-german-providers",
+  "version": "1.0.0",
+  "description": "Self-hosted Nuvio/Stremio addon server exposing German streaming providers. Port of the Nuvio plugin invalidpanda/nuvio-german-providers.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node check.js",
+    "build": "node build.js"
+  },
+  "keywords": [
+    "nuvio",
+    "stremio",
+    "addon",
+    "german",
+    "providers",
+    "scraper"
+  ],
+  "type": "commonjs",
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "GPL-3.0-or-later",
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "crypto-js": "^4.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  }
+}

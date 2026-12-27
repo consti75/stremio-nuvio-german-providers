@@ -1,0 +1,30 @@
+services:
+  addon:
+    build: .
+    image: stremio-nuvio-german-providers:latest
+    container_name: stremio-nuvio-german-providers
+    ports:
+      # Default binds to localhost (recommended behind a reverse proxy like Caddy/nginx).
+      # For direct LAN access without a reverse proxy, change to "${PORT:-7000}:7000".
+      - "127.0.0.1:${PORT:-7000}:7000"
+    environment:
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      PROXY_MODE: ${PROXY_MODE:-hybrid}
+      FALLBACK_PROXY: ${FALLBACK_PROXY:-true}
+      PROXY_SECRET: ${PROXY_SECRET:-}
+      PROXY_TTL_SECONDS: ${PROXY_TTL_SECONDS:-21600}
+      PROXY_AUTH_TOKEN: ${PROXY_AUTH_TOKEN:-}
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-180}
+      OVERALL_TIMEOUT_MS: ${OVERALL_TIMEOUT_MS:-30000}
+      PROBE_METADATA: ${PROBE_METADATA:-true}
+      PROBE_CACHE_TTL_SECONDS: ${PROBE_CACHE_TTL_SECONDS:-1800}
+      PROBE_PER_URL_TIMEOUT_MS: ${PROBE_PER_URL_TIMEOUT_MS:-2500}
+      PROBE_OVERALL_TIMEOUT_MS: ${PROBE_OVERALL_TIMEOUT_MS:-4500}
+      ID_CACHE_TTL_DAYS: ${ID_CACHE_TTL_DAYS:-90}
+      PROVIDERS: ${PROVIDERS:-}
+      FORCE_PROXY_HOSTS: ${FORCE_PROXY_HOSTS:-}
+      FORCE_DIRECT_HOSTS: ${FORCE_DIRECT_HOSTS:-}
+      ADDON_NAME: ${ADDON_NAME:-German Providers (Self-Hosted)}
+      ADDON_ID: ${ADDON_ID:-com.germanproviders.selfhosted}
+    restart: unless-stopped

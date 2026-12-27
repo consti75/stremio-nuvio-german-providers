@@ -1,0 +1,19 @@
+# Never sent to the Docker build context — keeps the image lean and the
+# context small. The runtime only needs server.js, lib/, providers/ and the
+# package files (all copied explicitly in the Dockerfile).
+node_modules
+npm-debug.log*
+.git
+.gitignore
+.env
+.env.example
+src
+shared
+build.js
+check.js
+test.js
+test-episode.js
+README.md
+docker-compose.yml
+Dockerfile
+.dockerignore
