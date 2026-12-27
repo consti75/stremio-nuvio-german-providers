@@ -80,6 +80,21 @@ Setze in diesem Fall in `.env` am besten `PUBLIC_URL=https://addon.example.com`.
 
 ---
 
+## Updaten
+
+Wenn du das Addon über `git clone` und Docker installiert hast, reichen im Projektordner zwei Befehle:
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+- **Deine `.env` bleibt erhalten** (sie wird von Git ignoriert) – `TMDB_API_KEY`, `PROXY_SECRET` und weitere Einstellungen musst du nicht neu eintragen.
+- **In Stremio / Nuvio** funktioniert dein bestehender Addon-Link in der Regel direkt weiter. Nur wenn neue Provider oder Optionen hinzugekommen sind, die du ändern möchtest, öffne kurz `/configure` und erzeuge einen neuen Link.
+- **Falls als ZIP heruntergeladen:** Lade die neue Version herunter und kopiere die Dateien in deinen Projektordner, **ohne deine `.env` zu überschreiben**; danach `docker compose up -d --build` ausführen.
+
+---
+
 ## Enthaltene Provider (14)
 
 | # | ID | Seite / Backend | Inhalt |
