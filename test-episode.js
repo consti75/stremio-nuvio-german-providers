@@ -6,7 +6,14 @@ const path = require('path');
 const fs = require('fs');
 const esbuild = require('esbuild');
 
-globalThis.TMDB_API_KEY = process.env.TMDB_API_KEY || fs.readFileSync(path.join(__dirname, '.tmdb_key'), 'utf8').trim();
+const { installTmdbAuth } = require('./lib/tmdbAuth');
+const keyFile = path.join(__dirname, '.tmdb_key');
+const apiKey = process.env.TMDB_API_KEY || (fs.existsSync(keyFile) ? fs.readFileSync(keyFile, 'utf8').trim() : '');
+if (!apiKey) { console.error('TMDB_API_KEY not set (env or .tmdb_key)'); process.exit(1); }
+process.env.TMDB_API_KEY = apiKey;
+globalThis.TMDB_API_KEY = apiKey;
+installTmdbAuth();
+
 const out = path.join(__dirname, 'node_modules/.cache/ep');
 esbuild.buildSync({ entryPoints: ['src/serienstream/common.js', 'shared/tmdb.js'], outdir: out, bundle: true, format: 'cjs', platform: 'neutral', target: 'es2016', external: ['cheerio', 'crypto-js'] });
 const { resolveEpisodePath } = require(path.join(out, 'src/serienstream/common.js'));
@@ -29,7 +36,8 @@ const cases = [
         const got = await resolveEpisodePath(ANI, link, s, e, meta.seasonCounts);
         const want = `${link}/${exp}`;
         const ok = got === want;
-        console.log(`${ok ? 'PASS' : 'FAIL'} TMDB ${id} S${s}E${e} -> ${got ? got.split('/stream/')[1] : null} (expect ${exp})`);
+        const suffix = got ? (got.startsWith(link + '/') ? got.slice(link.length + 1) : got) : null;
+        console.log(`${ok ? 'PASS' : 'FAIL'} TMDB ${id} S${s}E${e} -> ${suffix} (expect ${exp})`);
         if (!ok) fail++;
     }
     console.log(fail ? `${fail} FAILED` : 'ALL PASS');

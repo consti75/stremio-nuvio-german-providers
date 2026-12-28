@@ -60,9 +60,12 @@ curl http://localhost:7000/health
 ```
 
 ### 3. Einrichten & in Nuvio / Stremio hinzufügen
+> **Hinweis zum Port-Binding:** Standardmäßig bindet `docker-compose.yml` den Port sicherheitshalber nur an `127.0.0.1` (ideal hinter einem Reverse-Proxy wie Caddy/nginx).
+> Wenn du **ohne Reverse-Proxy** direkt über das lokale Netzwerk (LAN) auf den Server zugreifen möchtest, ändere in `docker-compose.yml` die Zeile `"127.0.0.1:${PORT:-7000}:7000"` zu `"${PORT:-7000}:7000"` und starte mit `docker compose up -d` neu.
+
 Öffne im Browser:
-- **Konfigurationsseite:** `http://<deine-server-ip>:7000/configure`
-- **Standard-Manifest-URL:** `http://<deine-server-ip>:7000/manifest.json`
+- **Konfigurationsseite:** `http://localhost:7000/configure` *(bzw. `http://<deine-server-ip>:7000/configure` bei LAN-Freigabe oder `https://addon.example.com/configure` hinter Reverse-Proxy)*
+- **Standard-Manifest-URL:** `http://localhost:7000/manifest.json` *(bzw. deine LAN-/Domain-URL)*
 - **Modus-Shortcuts:**
   - `.../hybrid/manifest.json` (Proxy-first Hybrid + Fallback)
   - `.../proxy/manifest.json` (immer über Server-Proxy)
@@ -177,4 +180,4 @@ Wenn dir dieses Projekt gefällt und du meine Arbeit unterstützen möchtest, fr
 
 <a href="https://ko-fi.com/consti75"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support on Ko-fi"/></a>
 
-> *Dieses Projekt hostet keine Video-Inhalte und umgeht keine DRM- oder Anti-Bot-Systeme (z. B. werden Cloudflare-/Turnstile-/reCAPTCHA-geschützte Seiten wie Doodstream bewusst nicht umgangen).*
+> *Dieses Projekt hostet keine Video-Inhalte und umgeht kein DRM sowie keine interaktiven CAPTCHAs oder Cloudflare-Challenges (z. B. Turnstile/reCAPTCHA wie bei Doodstream).*

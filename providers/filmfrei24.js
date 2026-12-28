@@ -50,6 +50,14 @@ var LANGS = [[/japanisch, dt\. ut/i, "Japanisch, dt. UT"], [/japanisch, engl\. u
   [/deutsch|\bde\b/i, "Deutsch"]
 ]);
 var fileNames = {};
+var MAX_FILE_NAMES = 2e3;
+function pruneFileNames() {
+  const keys = Object.keys(fileNames);
+  if (keys.length > MAX_FILE_NAMES) {
+    const drop = keys.length - Math.floor(MAX_FILE_NAMES / 2);
+    for (let i = 0; i < drop; i++) delete fileNames[keys[i]];
+  }
+}
 function decorate(s) {
   const hit = LANGS.find(([re]) => re.test(s.title || ""));
   let lang = hit ? hit[1] : "Deutsch", title = s.title;
@@ -76,7 +84,9 @@ function provider(getStreams2) {
         }
         if (running) yield new Promise((resolve) => idle.push(resolve));
         const rank = (lang) => lang === "Deutsch" ? 0 : /dt\. UT|OmU/.test(lang) ? 1 : 2;
-        return streams.map(decorate).map((d, i) => [rank(d.lang), i, d.stream]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((d) => d[2]);
+        const result = streams.map(decorate).map((d, i) => [rank(d.lang), i, d.stream]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((d) => d[2]);
+        pruneFileNames();
+        return result;
       });
     }
   };
@@ -159,12 +169,15 @@ function pickBest(items, meta) {
 var BASE = "https://filmfrei24.com";
 var API = `${BASE}/beta/api.php`;
 var HEADERS = { Referer: `${BASE}/` };
+var CATALOG_TTL_MS = 60 * 60 * 1e3;
 var catalogCache = null;
+var catalogFetchedAt = 0;
 function catalog() {
   return __async(this, null, function* () {
-    if (!catalogCache) {
-      const d = yield getJson(`${API}?q=catalog&part=core`, HEADERS);
+    if (!catalogCache || Date.now() - catalogFetchedAt > CATALOG_TTL_MS) {
+      const d = yield getJson(`${API}?q=catalog&part=core`, { headers: HEADERS });
       catalogCache = { films: d.films || [], series: d.series || [] };
+      catalogFetchedAt = Date.now();
     }
     return catalogCache;
   });
@@ -179,7 +192,7 @@ function getStreams(tmdbId, mediaType, season, episode) {
       const hit = pickBest(pool, meta);
       if (!hit) return [];
       const query = tv ? `q=play&type=s&id=${encodeURIComponent(hit.id)}&season=${season}&ep=${episode}` : `q=play&type=f&id=${encodeURIComponent(hit.id)}`;
-      const play = yield getJson(`${API}?${query}`, HEADERS);
+      const play = yield getJson(`${API}?${query}`, { headers: HEADERS });
       const url = play && play.src;
       if (!play || !play.ok || !url || !/^https?:/.test(url)) return [];
       const language = hit.lang === "Englisch" ? "Englisch" : "Deutsch";

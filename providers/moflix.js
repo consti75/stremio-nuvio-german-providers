@@ -19,7 +19,7 @@ var __async = (__this, __arguments, generator) => {
   });
 };
 
-// repo_extracted/nuvio-german-providers/shared/http.js
+// shared/http.js
 var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 var DEADLINE_MS = 25e3;
 var running = 0;
@@ -50,6 +50,14 @@ var LANGS = [[/japanisch, dt\. ut/i, "Japanisch, dt. UT"], [/japanisch, engl\. u
   [/deutsch|\bde\b/i, "Deutsch"]
 ]);
 var fileNames = {};
+var MAX_FILE_NAMES = 2e3;
+function pruneFileNames() {
+  const keys = Object.keys(fileNames);
+  if (keys.length > MAX_FILE_NAMES) {
+    const drop = keys.length - Math.floor(MAX_FILE_NAMES / 2);
+    for (let i = 0; i < drop; i++) delete fileNames[keys[i]];
+  }
+}
 function decorate(s) {
   const hit = LANGS.find(([re]) => re.test(s.title || ""));
   let lang = hit ? hit[1] : "Deutsch", title = s.title;
@@ -76,7 +84,9 @@ function provider(getStreams2) {
         }
         if (running) yield new Promise((resolve) => idle.push(resolve));
         const rank = (lang) => lang === "Deutsch" ? 0 : /dt\. UT|OmU/.test(lang) ? 1 : 2;
-        return streams.map(decorate).map((d, i) => [rank(d.lang), i, d.stream]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((d) => d[2]);
+        const result = streams.map(decorate).map((d, i) => [rank(d.lang), i, d.stream]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((d) => d[2]);
+        pruneFileNames();
+        return result;
       });
     }
   };
@@ -88,10 +98,10 @@ function request(_0) {
     return res;
   });
 }
-var getText = (url, opts) => __async(void 0, null, function* () {
+var getText = (url, opts) => __async(null, null, function* () {
   return (yield request(url, opts)).text();
 });
-var getJson = (url, opts) => __async(void 0, null, function* () {
+var getJson = (url, opts) => __async(null, null, function* () {
   return JSON.parse(yield getText(url, opts));
 });
 var postJson = (url, body, opts = {}) => getJson(url, Object.assign({}, opts, {
@@ -105,7 +115,7 @@ var postForm = (url, form, opts = {}) => getText(url, Object.assign({}, opts, {
   headers: Object.assign({ "Content-Type": "application/x-www-form-urlencoded" }, opts.headers)
 }));
 
-// repo_extracted/nuvio-german-providers/shared/tmdb.js
+// shared/tmdb.js
 function getMeta(tmdbId, mediaType) {
   return __async(this, null, function* () {
     const type = mediaType === "tv" ? "tv" : "movie";
@@ -133,7 +143,7 @@ function getMeta(tmdbId, mediaType) {
   });
 }
 
-// repo_extracted/nuvio-german-providers/shared/match.js
+// shared/match.js
 function norm(s) {
   s = String(s || "").toLowerCase();
   if (s.normalize) s = s.normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -165,7 +175,7 @@ function pickBest(items, meta) {
   return best;
 }
 
-// repo_extracted/nuvio-german-providers/shared/extractors/util.js
+// shared/extractors/util.js
 var origin = (url) => url.match(/^https?:\/\/[^/]+/)[0];
 var scripts = (html) => (html.match(/<script[^>]*>[\s\S]*?<\/script>/gi) || []).map((s) => s.replace(/^<script[^>]*>|<\/script>$/gi, ""));
 var fetchPage = (url, headers = {}) => getText(url, { headers: Object.assign({ "User-Agent": UA }, headers) });
@@ -207,7 +217,7 @@ function jwplayer(script, base) {
   return out;
 }
 
-// repo_extracted/nuvio-german-providers/shared/extractors/hosters.js
+// shared/extractors/hosters.js
 var CryptoJS = require("crypto-js");
 function voe(url, referer) {
   return __async(this, null, function* () {
@@ -370,7 +380,7 @@ function sniff(url, referer) {
   });
 }
 
-// repo_extracted/nuvio-german-providers/shared/extractors/index.js
+// shared/extractors/index.js
 var HOSTS = [
   [voe, ["voe.sx", "goofy-banana.com", "urochsunloath.com", "donaldlineelse.com", "charlestoughrace.com", "tubelessceliolymph.com", "simpulumlamerop.com", "nathanfromsubject.com", "yip.su", "metagnathtuggers.com"]],
   [vidstack, ["moflix.upns.xyz", "moflix.rpmplay.xyz"]],
@@ -405,7 +415,7 @@ function resolveEmbed(url, referer) {
   });
 }
 
-// repo_extracted/nuvio-german-providers/src/moflix/index.js
+// src/moflix/index.js
 var BASE = "https://moflix-stream.xyz";
 var LANG = { de: "Deutsch", en: "Englisch", fr: "Franz\xF6sisch", es: "Spanisch", ja: "Japanisch", jp: "Japanisch" };
 function createSession() {
@@ -505,7 +515,7 @@ function getStreams(tmdbId, mediaType, season, episode) {
         return true;
       });
       embeds.sort((a, b) => ((a.language || "de") === "de" ? 0 : 1) - ((b.language || "de") === "de" ? 0 : 1));
-      const out = yield Promise.all(embeds.map((v) => __async(this, null, function* () {
+      const out = yield Promise.all(embeds.map((v) => __async(null, null, function* () {
         const lang = LANG[(v.language || "de").toLowerCase()] || "Deutsch";
         const resolved = yield resolveEmbed(v.src, BASE + "/");
         return resolved.map((s) => {

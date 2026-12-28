@@ -11,11 +11,14 @@ const HEADERS = { Referer: `${BASE}/` };
 // Entry ids are title slugs ("TheDarkKnight"), not TMDB ids, so entries are matched by
 // title + year. Items flagged `soon` ("Bald verfügbar" / "Wird gerade aktualisiert")
 // have no playable source yet and are skipped.
+const CATALOG_TTL_MS = 60 * 60 * 1000;
 let catalogCache = null;
+let catalogFetchedAt = 0;
 async function catalog() {
-    if (!catalogCache) {
-        const d = await getJson(`${API}?q=catalog&part=core`, HEADERS);
+    if (!catalogCache || Date.now() - catalogFetchedAt > CATALOG_TTL_MS) {
+        const d = await getJson(`${API}?q=catalog&part=core`, { headers: HEADERS });
         catalogCache = { films: d.films || [], series: d.series || [] };
+        catalogFetchedAt = Date.now();
     }
     return catalogCache;
 }
@@ -32,7 +35,7 @@ async function getStreams(tmdbId, mediaType, season, episode) {
         const query = tv
             ? `q=play&type=s&id=${encodeURIComponent(hit.id)}&season=${season}&ep=${episode}`
             : `q=play&type=f&id=${encodeURIComponent(hit.id)}`;
-        const play = await getJson(`${API}?${query}`, HEADERS);
+        const play = await getJson(`${API}?${query}`, { headers: HEADERS });
         const url = play && play.src;
         if (!play || !play.ok || !url || !/^https?:/.test(url)) return [];
 

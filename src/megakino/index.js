@@ -4,12 +4,27 @@ import { pickBest } from '../../shared/match.js';
 import { load, all } from '../../shared/dom.js';
 import { resolveAll } from '../../shared/extractors/index.js';
 
+const BASE_TTL_MS = 6 * 60 * 60 * 1000;
 let base = null;
+let baseFetchedAt = 0;
+
+async function resolveBase() {
+    base = (await request('https://megakino4.to/')).url.replace(/\/+$/, '');
+    baseFetchedAt = Date.now();
+    return base;
+}
 
 // megakino changes its TLD almost daily; megakino4.to redirects to the current one. Pages need the yg_token cookie.
 async function session() {
-    if (!base) base = (await request('https://megakino4.to/')).url.replace(/\/+$/, '');
-    const cookie = ((await request(`${base}/index.php?yg=token`)).headers.get('set-cookie') || '').match(/yg_token=[^;,\s]+/);
+    if (!base || Date.now() - baseFetchedAt > BASE_TTL_MS) await resolveBase();
+    let res;
+    try {
+        res = await request(`${base}/index.php?yg=token`);
+    } catch {
+        await resolveBase();
+        res = await request(`${base}/index.php?yg=token`);
+    }
+    const cookie = (res.headers.get('set-cookie') || '').match(/yg_token=[^;,\s]+/);
     return { Cookie: cookie ? cookie[0] : '' };
 }
 
@@ -45,6 +60,7 @@ async function getStreams(tmdbId, mediaType, season, episode) {
             headers: s.headers,
         }));
     } catch (e) {
+        baseFetchedAt = 0;
         console.error(`[Megakino] ${e.message}`);
     }
     return [];

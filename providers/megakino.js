@@ -50,6 +50,14 @@ var LANGS = [[/japanisch, dt\. ut/i, "Japanisch, dt. UT"], [/japanisch, engl\. u
   [/deutsch|\bde\b/i, "Deutsch"]
 ]);
 var fileNames = {};
+var MAX_FILE_NAMES = 2e3;
+function pruneFileNames() {
+  const keys = Object.keys(fileNames);
+  if (keys.length > MAX_FILE_NAMES) {
+    const drop = keys.length - Math.floor(MAX_FILE_NAMES / 2);
+    for (let i = 0; i < drop; i++) delete fileNames[keys[i]];
+  }
+}
 function decorate(s) {
   const hit = LANGS.find(([re]) => re.test(s.title || ""));
   let lang = hit ? hit[1] : "Deutsch", title = s.title;
@@ -76,7 +84,9 @@ function provider(getStreams2) {
         }
         if (running) yield new Promise((resolve) => idle.push(resolve));
         const rank = (lang) => lang === "Deutsch" ? 0 : /dt\. UT|OmU/.test(lang) ? 1 : 2;
-        return streams.map(decorate).map((d, i) => [rank(d.lang), i, d.stream]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((d) => d[2]);
+        const result = streams.map(decorate).map((d, i) => [rank(d.lang), i, d.stream]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((d) => d[2]);
+        pruneFileNames();
+        return result;
       });
     }
   };
@@ -414,11 +424,27 @@ var resolveAll = (urls, referer) => __async(null, null, function* () {
 });
 
 // src/megakino/index.js
+var BASE_TTL_MS = 6 * 60 * 60 * 1e3;
 var base = null;
+var baseFetchedAt = 0;
+function resolveBase() {
+  return __async(this, null, function* () {
+    base = (yield request("https://megakino4.to/")).url.replace(/\/+$/, "");
+    baseFetchedAt = Date.now();
+    return base;
+  });
+}
 function session() {
   return __async(this, null, function* () {
-    if (!base) base = (yield request("https://megakino4.to/")).url.replace(/\/+$/, "");
-    const cookie = ((yield request(`${base}/index.php?yg=token`)).headers.get("set-cookie") || "").match(/yg_token=[^;,\s]+/);
+    if (!base || Date.now() - baseFetchedAt > BASE_TTL_MS) yield resolveBase();
+    let res;
+    try {
+      res = yield request(`${base}/index.php?yg=token`);
+    } catch (e) {
+      yield resolveBase();
+      res = yield request(`${base}/index.php?yg=token`);
+    }
+    const cookie = (res.headers.get("set-cookie") || "").match(/yg_token=[^;,\s]+/);
     return { Cookie: cookie ? cookie[0] : "" };
   });
 }
@@ -450,6 +476,7 @@ function getStreams(tmdbId, mediaType, season, episode) {
         headers: s.headers
       }));
     } catch (e) {
+      baseFetchedAt = 0;
       console.error(`[Megakino] ${e.message}`);
     }
     return [];

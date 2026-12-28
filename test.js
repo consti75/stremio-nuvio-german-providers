@@ -6,8 +6,12 @@ const path = require('path');
 const esbuild = require('esbuild');
 
 const fs = require('fs');
+const { installTmdbAuth } = require('./lib/tmdbAuth');
 const keyFile = path.join(__dirname, '.tmdb_key');
-globalThis.TMDB_API_KEY = process.env.TMDB_API_KEY || (fs.existsSync(keyFile) ? fs.readFileSync(keyFile, 'utf8').trim() : undefined);
+const apiKey = process.env.TMDB_API_KEY || (fs.existsSync(keyFile) ? fs.readFileSync(keyFile, 'utf8').trim() : '');
+process.env.TMDB_API_KEY = apiKey;
+globalThis.TMDB_API_KEY = apiKey || undefined;
+installTmdbAuth();
 
 // Nuvio (iOS/Android mobile) closes its QuickJS runtime as soon as getStreams settles; a fetch still in flight then crashes the app.
 let inFlight = 0;

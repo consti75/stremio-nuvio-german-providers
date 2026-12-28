@@ -25,6 +25,15 @@ const LANGS = [[/japanisch, dt\. ut/i, 'Japanisch, dt. UT'], [/japanisch, engl\.
 // stream URL -> the hoster's file name, where the hoster shows one. Sites like huhu.to file "…GerSub.720p…" under plain
 // German, so a file name that says "subbed" beats a title that only says German.
 export const fileNames = {};
+const MAX_FILE_NAMES = 2000;
+
+function pruneFileNames() {
+    const keys = Object.keys(fileNames);
+    if (keys.length > MAX_FILE_NAMES) {
+        const drop = keys.length - Math.floor(MAX_FILE_NAMES / 2);
+        for (let i = 0; i < drop; i++) delete fileNames[keys[i]];
+    }
+}
 
 function decorate(s) {
     const hit = LANGS.find(([re]) => re.test(s.title || ''));
@@ -55,7 +64,9 @@ export function provider(getStreams) {
             if (running) await new Promise(resolve => idle.push(resolve));
             // German dub first, then German subtitles, then the rest; within a group the provider's own order stays
             const rank = lang => (lang === 'Deutsch' ? 0 : /dt\. UT|OmU/.test(lang) ? 1 : 2);
-            return streams.map(decorate).map((d, i) => [rank(d.lang), i, d.stream]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(d => d[2]);
+            const result = streams.map(decorate).map((d, i) => [rank(d.lang), i, d.stream]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(d => d[2]);
+            pruneFileNames();
+            return result;
         },
     };
 }

@@ -43,13 +43,18 @@ installTmdbAuth();
 // ---------------------------------------------------------------------------
 // Configuration (environment)
 // ---------------------------------------------------------------------------
-const PORT = parseInt(process.env.PORT || '7000', 10);
+function envInt(name, fallback, min) {
+    const n = parseInt(process.env[name] || '', 10);
+    return Number.isFinite(n) ? Math.max(min, n) : fallback;
+}
+
+const PORT = envInt('PORT', 7000, 1);
 const HOST = process.env.HOST || '0.0.0.0';
-const OVERALL_TIMEOUT_MS = parseInt(process.env.OVERALL_TIMEOUT_MS || '30000', 10);
-const CACHE_TTL_SECONDS = parseInt(process.env.CACHE_TTL_SECONDS || '180', 10);
+const OVERALL_TIMEOUT_MS = envInt('OVERALL_TIMEOUT_MS', 30000, 1000);
+const CACHE_TTL_SECONDS = envInt('CACHE_TTL_SECONDS', 180, 0);
 const ADDON_ID = process.env.ADDON_ID || 'com.germanproviders.selfhosted';
 const ADDON_NAME = process.env.ADDON_NAME || 'German Providers (Self-Hosted)';
-const ADDON_VERSION = process.env.ADDON_VERSION || '1.3.0';
+const ADDON_VERSION = process.env.ADDON_VERSION || '1.3.1';
 
 const VALID_MODES = new Set(['hybrid', 'direct', 'proxy']);
 const DEFAULT_MODE = VALID_MODES.has((process.env.PROXY_MODE || '').toLowerCase())
