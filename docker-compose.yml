@@ -5,8 +5,8 @@ services:
     container_name: stremio-nuvio-german-providers
     ports:
       # Default binds to localhost (recommended behind a reverse proxy like Caddy/nginx).
-      # For direct LAN access without a reverse proxy, change to "${PORT:-7000}:7000".
-      - "127.0.0.1:${PORT:-7000}:7000"
+      # For direct LAN access without a reverse proxy, set BIND_HOST=0.0.0.0 in .env.
+      - "${BIND_HOST:-127.0.0.1}:${PORT:-7000}:7000"
     environment:
       TMDB_API_KEY: ${TMDB_API_KEY:-}
       PUBLIC_URL: ${PUBLIC_URL:-}

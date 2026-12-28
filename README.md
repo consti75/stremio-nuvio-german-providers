@@ -61,12 +61,21 @@ curl http://localhost:7000/health
 
 ### 3. Einrichten & in Nuvio / Stremio hinzufügen
 > **Hinweis zum Port-Binding:** Standardmäßig bindet `docker-compose.yml` den Port sicherheitshalber nur an `127.0.0.1` (ideal hinter einem Reverse-Proxy wie Caddy/nginx).
-> Wenn du **ohne Reverse-Proxy** direkt über das lokale Netzwerk (LAN) auf den Server zugreifen möchtest, ändere in `docker-compose.yml` die Zeile `"127.0.0.1:${PORT:-7000}:7000"` zu `"${PORT:-7000}:7000"` und starte mit `docker compose up -d` neu.
+> Wenn du **ohne Reverse-Proxy** direkt über das lokale Netzwerk (LAN) zugreifen möchtest, trage einfach `BIND_HOST=0.0.0.0` in deiner `.env` ein und starte mit `docker compose up -d` neu – so musst du `docker-compose.yml` nicht ändern und spätere `git pull`-Updates bleiben konfliktfrei.
 
-Öffne im Browser:
-- **Konfigurationsseite:** `http://localhost:7000/configure` *(bzw. `http://<deine-server-ip>:7000/configure` bei LAN-Freigabe oder `https://addon.example.com/configure` hinter Reverse-Proxy)*
-- **Standard-Manifest-URL:** `http://localhost:7000/manifest.json` *(bzw. deine LAN-/Domain-URL)*
-- **Modus-Shortcuts:**
+1. Öffne die **Konfigurationsseite** im Browser:
+   - Lokal: `http://localhost:7000/configure`
+   - Im LAN *(mit `BIND_HOST=0.0.0.0`)*: `http://<deine-server-ip>:7000/configure`
+   - Hinter Reverse-Proxy: `https://addon.example.com/configure`
+2. Wähle Modus, Sortierung, Sprachen, Mindest-Auflösung und aktive Provider und kopiere deine erzeugte `.../manifest.json`-URL:
+   - **In Stremio:** Klicke auf **„In Stremio installieren“** oder füge die kopierte URL in Stremio unter **Addons → Addon hinzufügen** ein.
+   - **In Nuvio:** Füge die kopierte URL in Nuvio unter **Addons → Addon hinzufügen** ein.
+   - **Später anpassen:** Um eine bestehende Konfigurations-URL (`/c/<config>/manifest.json`) wieder vorausgefüllt zu bearbeiten, ersetze im Browser einfach `manifest.json` durch `configure`.
+
+> **Wichtiger HTTPS-Hinweis für Stremio:** Stremio verlangt für externe Addons (insbesondere auf Handy, Smart-TV, Web und Desktop bei Remote-Servern) in der Regel **HTTPS** – nur `http://localhost` auf demselben Gerät funktioniert ohne HTTPS. Nutze für den Zugriff von anderen Geräten deshalb am besten einen Reverse-Proxy mit automatischem HTTPS (siehe unten). Nuvio akzeptiert hingegen auch HTTP-URLs im lokalen Netzwerk.
+
+- **Standard- & Modus-Shortcut-URLs (ohne `/configure`):**
+  - `.../manifest.json` (Standard-Konfiguration aus `.env`)
   - `.../hybrid/manifest.json` (Proxy-first Hybrid + Fallback)
   - `.../proxy/manifest.json` (immer über Server-Proxy)
   - `.../direct/manifest.json` (nur Direkt-URLs, 0 Server-Video-Traffic)
@@ -92,9 +101,10 @@ git pull
 docker compose up -d --build
 ```
 
-- **Deine `.env` bleibt erhalten** (sie wird von Git ignoriert) – `TMDB_API_KEY`, `PROXY_SECRET` und weitere Einstellungen musst du nicht neu eintragen.
-- **In Stremio / Nuvio** funktioniert dein bestehender Addon-Link in der Regel direkt weiter. Nur wenn neue Provider oder Optionen hinzugekommen sind, die du ändern möchtest, öffne kurz `/configure` und erzeuge einen neuen Link.
+- **Deine `.env` bleibt erhalten** (sie wird von Git ignoriert) – `TMDB_API_KEY`, `PROXY_SECRET`, `BIND_HOST` und weitere Einstellungen musst du nicht neu eintragen.
+- **In Stremio / Nuvio** funktioniert dein bestehender Addon-Link in der Regel direkt weiter. Nur wenn neue Provider oder Optionen hinzugekommen sind, die du ändern möchtest, öffne kurz `/configure` (bzw. `/c/<deine-config>/configure`) und erzeuge einen neuen Link.
 - **Falls als ZIP heruntergeladen:** Lade die neue Version herunter und kopiere die Dateien in deinen Projektordner, **ohne deine `.env` zu überschreiben**; danach `docker compose up -d --build` ausführen.
+- **Logs prüfen / Stoppen:** `docker compose logs -f` (Live-Logs) bzw. `docker compose down` (Container stoppen).
 
 ---
 
@@ -125,6 +135,7 @@ docker compose up -d --build
 |---|---|---|
 | `TMDB_API_KEY` | *(Pflicht)* | Dein TMDB-API-Key (v3 oder v4 JWT). |
 | `PORT` | `7000` | Host-Port (Container läuft intern auf `7000`). |
+| `BIND_HOST` | `127.0.0.1` | Host-Bind-Adresse (`127.0.0.1` für Reverse-Proxy, `0.0.0.0` für direkten LAN-Zugriff). |
 | `PUBLIC_URL` | *(auto)* | Öffentliche Basis-URL für Proxy-/HLS-Links. |
 | `PROXY_MODE` | `hybrid` | `hybrid`, `proxy` oder `direct`. |
 | `FALLBACK_PROXY` | `true` | Hängt bei Direkt-Streams einen `↻ Proxy`-Fallback an. |
@@ -134,11 +145,25 @@ docker compose up -d --build
 | `CACHE_TTL_SECONDS` | `180` | Cache-Dauer für rohe Scrape-Ergebnisse (`0` = aus). |
 | `PROBE_METADATA` | `true` | Ermittelt Auflösung, Dateigröße & Bitrate automatisch. |
 | `PROBE_CACHE_TTL_SECONDS` | `1800` | Cache-Dauer für Probe-Ergebnisse. |
+| `PROBE_PER_URL_TIMEOUT_MS` | `2500` | Timeout pro geprobter Stream-URL (ms). |
+| `PROBE_OVERALL_TIMEOUT_MS` | `4500` | Gesamttimeout für das parallele Metadaten-Probing (ms). |
 | `PROVIDERS` | *(alle)* | Optionale Kommaliste aktiver Provider-IDs. |
 | `FORCE_PROXY_HOSTS` | *(leer)* | Kommaliste von Hosts, die immer über den Proxy laufen sollen. |
 | `FORCE_DIRECT_HOSTS` | *(leer)* | Kommaliste von Hosts, die immer direkt ausgeliefert werden sollen. |
 | `OVERALL_TIMEOUT_MS` | `30000` | Maximale Wartezeit auf alle Provider. |
 | `ID_CACHE_TTL_DAYS` | `90` | Cache-Dauer für IMDb→TMDB-Zuordnungen. |
+| `ADDON_NAME` | `German Providers (Self-Hosted)` | Anzeigename des Addons in Stremio / Nuvio. |
+| `ADDON_ID` | `com.germanproviders.selfhosted` | Interne Addon-ID im Manifest. |
+
+---
+
+## Häufige Probleme (Troubleshooting)
+
+- **Es werden gar keine Streams gefunden:** Prüfe `/health` – dort muss `"tmdbKey": "configured"` stehen. Falls `"missing"`, fehlt `TMDB_API_KEY` in `.env` (danach `docker compose up -d` ausführen). Details zeigen die Live-Logs per `docker compose logs -f`.
+- **Stremio lehnt die Addon-URL ab oder lädt nicht auf Handy / Smart-TV:** Stremio verlangt für Remote-URLs in der Regel **HTTPS**. Richte einen Reverse-Proxy (z. B. Caddy) mit HTTPS ein und setze `PUBLIC_URL=https://deine-domain.tld` in `.env`.
+- **Kein Zugriff über die LAN-IP (`Connection refused`):** Standardmäßig bindet Docker nur an `127.0.0.1`. Setze `BIND_HOST=0.0.0.0` in `.env` und starte mit `docker compose up -d` neu (Firewall-Port `7000` im LAN freigeben).
+- **Proxy-Streams brechen nach einem Container-Neustart ab:** Trage ein festes `PROXY_SECRET` (`openssl rand -hex 32`) in `.env` ein und lade die Stream-Liste in Stremio / Nuvio einmal neu.
+- **Einzelne Seiten liefern keine oder fehlerhafte Links:** Streaming-Quellen und Hoster-Links ändern sich regelmäßig oder sind bei einzelnen Titeln falsch verknüpft; Rechenzentrums-IPs werden zudem teils gedrosselt. Einzelne Provider lassen sich jederzeit auf `/configure` abwählen.
 
 ---
 
