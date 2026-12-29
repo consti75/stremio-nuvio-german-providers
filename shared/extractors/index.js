@@ -14,9 +14,9 @@ const HOSTS = [
     [h.streamtape, ['streamtape', 'watchadsontape.com', 'shavetape.cash']],
 ];
 
-// Dood answers every non-browser client with a Cloudflare challenge on all of these domains, so asking only costs a
-// request, and Nuvio TV runs a plugin's requests one after the other. Unknown Dood mirrors still go through sniff().
-const BLOCKED = ['dood', 'd000d.com', 'vide0.net', 'dsvplay.com', 'dooodster.com', 'doods.pro', 'playmogo.com', 'd0000d.com', 'ds2play.com', 'doodstream.com', 'do7go.com'];
+// Dood and Netu/HQQ answer non-browser clients with Cloudflare/CAPTCHA challenges on all of these domains, so asking
+// only costs a request/timeout. Unknown mirrors still go through sniff().
+const BLOCKED = ['dood', 'd000d.com', 'vide0.net', 'dsvplay.com', 'dooodster.com', 'doods.pro', 'playmogo.com', 'd0000d.com', 'ds2play.com', 'ds2video.com', 'doodstream.com', 'do7go.com', 'netu.tv', 'hqq.tv', 'hqq.to', 'waaw.to'];
 
 const hostOf = url => (url.match(/^https?:\/\/(?:www\.)?([^/:?#]+)/i) || [])[1] || '';
 const listed = (host, names) => names.some(n => host === n || (!n.includes('.') && host.includes(n)));

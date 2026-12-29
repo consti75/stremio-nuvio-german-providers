@@ -4,17 +4,20 @@ Selbst gehosteter **Stremio- & Nuvio-HTTP-Addon-Server** für deutsche Filme, Se
 Das komplette Scraping-JavaScript und der optionale Stream-Proxy laufen auf **deinem eigenen Server** (Docker) – dadurch funktioniert das Addon auf **jedem** Nuvio- und Stremio-Gerät (Android, iOS, Smart-TV, Desktop, Web), auch ohne lokale Plugin-Unterstützung.
 
 > **Wichtig:** Dieses Projekt stellt **keinen öffentlichen Server** bereit. Jeder hostet seine eigene Instanz selbst mit einem eigenen kostenlosen TMDB-API-Key.
+>
+> **Was ist neu?** Alle Änderungen und neuen Versionen findest du im [Changelog](CHANGELOG.md) sowie unter [GitHub Releases](https://github.com/consti75/stremio-nuvio-german-providers/releases).
 
 ---
 
 ## Features
 
-- **14 deutsche Provider** für Filme, Serien & Anime (parallel abgefragt, gecacht)
+- **16 deutsche Provider** für Filme, Serien & Anime (parallel abgefragt, gecacht; unterstützt IMDb-, TMDB- sowie Anime-Katalog-IDs von **Kitsu, MAL & AniList**; automatische Mirror-Fallbacks bei Ausfall)
 - **Interaktive Konfigurationsseite (`/configure`):**
   - Einstellungen werden stateless direkt in die Addon-URL kodiert (`/c/<config>/manifest.json`) – jedes Gerät kann eigene Optionen haben, ohne Datenbank
   - **Sortierung:** Sprache → höchste Qualität zuerst (Standard), höchste Qualität ganz oben oder Provider-Reihenfolge
   - **Filter:** Mindest-Auflösung (`720p` / `1080p+`), Format (`HLS` / `MP4`), Sprachen & Untertitel (`DE Dub`, `dt. UT / OmU`, `Andere`), einzelne Provider an-/abwählbar
   - **Duplikat-Filter:** Blendet identische Mirrors (z. B. mehrfach gelistete identische Uploads) aus
+  - **Optionales AIOStreams-Format:** Aktiviert strukturierte `description`-Metadaten und `behaviorHints` (`filename`, `folderName`, `videoSize`, `bingeGroup`), damit AIOStreams Titel, Jahr, S/E, Auflösung, Qualität, Sprache und Dateigröße zuverlässig parsen und filtern kann
 - **Flaggen, Auflösung, Dateigröße & Bitrate** direkt in Nuvio / Stremio sichtbar:
   - Flagge 1× in Zeile 1 (z. B. `🇩🇪`, `🇯🇵→🇩🇪`, `🌐→🇩🇪`, `🇬🇧`, `🇫🇷`)
   - Automatisches, gecachtes **Metadaten-Probing** (`lib/probe.js`):
@@ -24,7 +27,7 @@ Das komplette Scraping-JavaScript und der optionale Stream-Proxy laufen auf **de
 - **Proxy-first Hybrid-System (`lib/proxy.js`):**
   - Viele Hoster (z. B. VOE, Mixdrop, Firestream, Uqload) binden Tokens an IP/ASN oder verlangen `Referer`/`Origin`-Header – Clients, die `behaviorHints.proxyHeaders` nicht weiterreichen, hängen sonst bei „Starting Stream“ fest.
   - Im Standardmodus `hybrid` laufen deshalb **alle** IP-/Header-gebundenen und unbekannten Hoster automatisch über den eingebauten **HLS-/MP4-Proxy** (inkl. Playlist-Rewriting und `Range`-Seeking `206 Partial Content`).
-  - Nur sicher kreuz-IP-geprüfte, headerfreie CDNs (`hubu.cloud`, `zfs-bucket.online`, `97bf1.com`, `streamtape.*`/`tapecontent.net`) werden **direkt** ausgeliefert (0 Server-Video-Traffic) – inklusive automatischem `↻ Proxy`-Fallback.
+  - Nur sicher kreuz-IP-geprüfte, headerfreie CDNs (`hubu.cloud`, `zfs-bucket.online`, `97bf1.com`, `streamtape.*`/`tapecontent.net`, `netzkino.de`) werden **direkt** ausgeliefert (0 Server-Video-Traffic) – inklusive automatischem `↻ Proxy`-Fallback.
   - **Kein offener Proxy:** Alle Proxy-URLs sind über registrierte Tokens (`/p/...`) oder HMAC-SHA256-Signaturen (`/ps/...`) gesichert und durch einen SSRF-Schutz gegen private/lokale IPs abgeschirmt.
 
 ---
@@ -83,6 +86,10 @@ Prüfen, ob alles läuft:
 curl http://localhost:7000/health
 ```
 
+> **Hinweis zu deutschen ISP-DNS-Sperren (CUII):**
+> Viele deutsche Provider (Telekom, Vodafone, O2, 1&1) sperren Seiten wie **Serienstream (`s.to`), Aniworld, Megakino, KinoGer** oder **FilmPalast** per DNS.
+> Der Server nutzt deshalb **zuerst immer deinen eigenen System-/Router-/Pi-hole-DNS** und prüft automatisch, ob die Seiten erreichbar sind. Nur wenn eine Domain per DNS blockiert oder umgeleitet wird, schaltet der eingebaute **DoH-Fallback (`lib/dnsFallback.js`, Cloudflare `1.1.1.1` / Google `8.8.8.8` über HTTPS)** für genau diese Domain automatisch ein – ohne deine DNS-Einstellungen zu überschreiben *(deaktivierbar über `AUTO_DOH_FALLBACK=false`)*.
+
 ### Einrichten & in Nuvio / Stremio hinzufügen
 > **Hinweis zum Port-Binding:** Standardmäßig bindet `docker-compose.yml` den Port sicherheitshalber nur an `127.0.0.1` (ideal hinter einem Reverse-Proxy wie Caddy/nginx).
 > Wenn du **ohne Reverse-Proxy** direkt über das lokale Netzwerk (LAN) zugreifen möchtest, trage einfach `BIND_HOST=0.0.0.0` in deiner `.env` ein und starte mit `docker compose up -d` neu – so musst du `docker-compose.yml` nicht ändern und spätere `git pull`-Updates bleiben konfliktfrei.
@@ -136,7 +143,7 @@ docker compose up -d --build
 
 ---
 
-## Enthaltene Provider (14)
+## Enthaltene Provider (16)
 
 | # | ID | Seite / Backend | Inhalt |
 |---|---|---|---|
@@ -154,6 +161,8 @@ docker compose up -d --build
 | 12 | `moflix` | Moflix (`moflix-stream.xyz`) | Filme & Serien |
 | 13 | `kinoger` | KinoGer (`kinoger.com`) | Filme & Serien |
 | 14 | `flixitv` | FlixiTV (`flixitv-stream.eu`) | Filme & Serien |
+| 15 | `kellerkino` | KellerKino (`kellerkino.to`) | Filme, Serien & Anime |
+| 16 | `netzkino` | Netzkino (`netzkino.de`) | Filme (legal, kostenlos) |
 
 ---
 
@@ -182,6 +191,8 @@ docker compose up -d --build
 | `ID_CACHE_TTL_DAYS` | `90` | Cache-Dauer für IMDb→TMDB-Zuordnungen. |
 | `ADDON_NAME` | `German Providers (Self-Hosted)` | Anzeigename des Addons in Stremio / Nuvio. |
 | `ADDON_ID` | `com.germanproviders.selfhosted` | Interne Addon-ID im Manifest. |
+| `AUTO_DOH_FALLBACK` | `true` | Automatischer DoH-Fallback (`1.1.1.1`/`8.8.8.8`) nur für per ISP-DNS blockierte Domains. |
+| `AIOSTREAMS_FORMAT` | `false` | Standardmäßig AIOStreams-kompatibles Format (`description` + `behaviorHints`) ausgeben; auch pro URL auf `/configure` umschaltbar. |
 
 ---
 
@@ -219,11 +230,12 @@ Nach Änderungen an `src/` oder `shared/`: `node build.js` ausführen und den Co
 - **Lizenz:** [GPL-3.0-or-later](LICENSE)
 - **Basis-Scraper (11 ursprüngliche Provider, Matching, Extraktoren):** portiert aus [`invalidpanda/nuvio-german-providers`](https://git.invalidpanda.dev/invalidpanda/nuvio-german-providers) (basiert auf [`Bnyro/GermanProviders`](https://github.com/Bnyro/GermanProviders) und [`recloudstream/cloudstream`](https://github.com/recloudstream/cloudstream), jeweils GPL-3.0).
 - **Eigene Erweiterungen in diesem Repository:**
-  - Self-Hosted Stremio-/Nuvio-HTTP-Server (`server.js`, `lib/ids.js`, `lib/cache.js`, `lib/tmdbAuth.js`, `lib/providers.js`)
+  - Self-Hosted Stremio-/Nuvio-HTTP-Server (`server.js`, `lib/ids.js` inkl. Kitsu/MAL/AniList-Mapping, `lib/cache.js`, `lib/tmdbAuth.js`, `lib/providers.js`)
   - Proxy-first Hybrid-System & HMAC-signierter HLS-/MP4-Proxy mit SSRF-Schutz (`lib/proxy.js`)
+  - Automatischer DoH-Fallback bei ISP-/CUII-DNS-Sperren (`lib/dnsFallback.js`)
   - Automatisches Metadaten-Probing für Auflösung, Dateigröße & Bitrate (`lib/probe.js`)
-  - Interaktive `/configure`-Oberfläche mit URL-Konfiguration, Sortierung, Filtern & Duplikat-Filter (`lib/config.js`)
-  - 3 neue Provider: **`moflix`** (`src/moflix/`), **`kinoger`** (`src/kinoger/`), **`flixitv`** (`src/flixitv/`)
+  - Interaktive `/configure`-Oberfläche mit URL-Konfiguration, Sortierung, Filtern, Duplikat-Filter & optionalem AIOStreams-Format (`lib/config.js`)
+  - 5 neue Provider: **`moflix`** (`src/moflix/`), **`kinoger`** (`src/kinoger/`), **`flixitv`** (`src/flixitv/`), **`kellerkino`** (`src/kellerkino/`), **`netzkino`** (`src/netzkino/`)
 
 ---
 

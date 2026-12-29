@@ -5,25 +5,46 @@ import { resolveEmbed } from '../../shared/extractors/index.js';
 import { bySlug, pickSeries, resolveEpisodePath } from './common.js';
 import { createGate } from './gate.js';
 
-const BASE = 'https://serienstream.to';
+// Primary domain + official s.to direct IP fallback (works even if ISP DNS blocks serienstream.to)
+const BASES = ['https://serienstream.to', 'http://186.2.175.5'];
+let activeBaseIdx = 0;
+
+async function searchWithFallback(q) {
+    let lastErr = null;
+    for (let offset = 0; offset < BASES.length; offset++) {
+        const idx = (activeBaseIdx + offset) % BASES.length;
+        const base = BASES[idx];
+        try {
+            const html = await getText(`${base}/suche?term=${encodeURIComponent(q)}&tab=shows`, { headers: { Referer: `${base}/suche` } });
+            activeBaseIdx = idx;
+            return { base, html };
+        } catch (e) {
+            lastErr = e;
+        }
+    }
+    throw lastErr || new Error('all Serienstream endpoints failed');
+}
 
 async function getStreams(tmdbId, mediaType, season, episode) {
     if (mediaType !== 'tv' || season == null || episode == null) return [];
     try {
         const meta = await getMeta(tmdbId, mediaType);
+        let base = BASES[activeBaseIdx];
         let series = null;
         for (const q of meta.titles) {
-            const $ = load(await getText(`${BASE}/suche?term=${encodeURIComponent(q)}&tab=shows`, { headers: { Referer: `${BASE}/suche` } }));
+            const res = await searchWithFallback(q);
+            base = res.base;
+            const $ = load(res.html);
             const items = all($, 'a.show-cover').map(a => ({ link: a.attr('href'), title: $('img', a).attr('alt') }));
-            if ((series = await pickSeries(items, meta, BASE))) break;
+            if ((series = await pickSeries(items, meta, base))) break;
         }
-        series = series || await bySlug(BASE, '/serie/', meta);
+        series = series || await bySlug(base, '/serie/', meta);
         if (!series) return [];
-        const path = await resolveEpisodePath(BASE, series.link, season, episode, meta.seasonCounts);
+        const path = await resolveEpisodePath(base, series.link, season, episode, meta.seasonCounts, { preferDirect: true });
         if (!path) return [];
         // the hoster redirect is gated by ALTCHA; one cookie session serves every link on this episode
-        const gate = createGate(BASE);
-        const epUrl = BASE + path;
+        const gate = createGate(base);
+        const epUrl = base + path;
         const { html, csrf } = await gate.episode(epUrl);
         const $ = load(html);
         // "Provider" links always answer 410

@@ -28,4 +28,12 @@ services:
       FORCE_DIRECT_HOSTS: ${FORCE_DIRECT_HOSTS:-}
       ADDON_NAME: ${ADDON_NAME:-German Providers (Self-Hosted)}
       ADDON_ID: ${ADDON_ID:-com.germanproviders.selfhosted}
+      AUTO_DOH_FALLBACK: ${AUTO_DOH_FALLBACK:-true}
+      AIOSTREAMS_FORMAT: ${AIOSTREAMS_FORMAT:-false}
+    # Der Server nutzt standardmäßig deinen eigenen System-/Router-/Pi-hole-DNS und
+    # schaltet bei ISP-DNS-Sperren (CUII) automatisch pro blockierter Domain auf DoH
+    # (1.1.1.1 / 8.8.8.8) um. Optional kannst du auch feste Container-DNS setzen:
+    # dns:
+    #   - 1.1.1.1
+    #   - 9.9.9.9
     restart: unless-stopped

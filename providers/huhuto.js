@@ -22,16 +22,23 @@ var __async = (__this, __arguments, generator) => {
 // shared/http.js
 var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 var DEADLINE_MS = 25e3;
+var REQUEST_TIMEOUT_MS = 8e3;
 var running = 0;
 var idle = [];
 var deadline = Infinity;
 function send(url, opts) {
-  if (Date.now() > deadline) return Promise.reject(new Error(`deadline reached, skipped ${url}`));
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) return Promise.reject(new Error(`deadline reached, skipped ${url}`));
   running++;
   const done = () => {
     if (--running === 0) idle.splice(0).forEach((resolve2) => resolve2());
   };
-  return fetch(url, opts).then((res) => {
+  const reqOpts = opts ? Object.assign({}, opts) : {};
+  if (!reqOpts.signal && typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+    const timeoutMs = Number.isFinite(remaining) ? Math.max(500, Math.min(REQUEST_TIMEOUT_MS, remaining)) : REQUEST_TIMEOUT_MS;
+    reqOpts.signal = AbortSignal.timeout(timeoutMs);
+  }
+  return fetch(url, reqOpts).then((res) => {
     done();
     return res;
   }, (err) => {
@@ -361,7 +368,7 @@ var HOSTS = [
   [vidoza, ["vidoza.net", "videzz.net"]],
   [streamtape, ["streamtape", "watchadsontape.com", "shavetape.cash"]]
 ];
-var BLOCKED = ["dood", "d000d.com", "vide0.net", "dsvplay.com", "dooodster.com", "doods.pro", "playmogo.com", "d0000d.com", "ds2play.com", "doodstream.com", "do7go.com"];
+var BLOCKED = ["dood", "d000d.com", "vide0.net", "dsvplay.com", "dooodster.com", "doods.pro", "playmogo.com", "d0000d.com", "ds2play.com", "ds2video.com", "doodstream.com", "do7go.com", "netu.tv", "hqq.tv", "hqq.to", "waaw.to"];
 var hostOf = (url) => (url.match(/^https?:\/\/(?:www\.)?([^/:?#]+)/i) || [])[1] || "";
 var listed = (host, names) => names.some((n) => host === n || !n.includes(".") && host.includes(n));
 function decoderFor(url) {
