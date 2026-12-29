@@ -1,7 +1,8 @@
 services:
   addon:
-    build: .
-    image: stremio-nuvio-german-providers:latest
+    image: ghcr.io/consti75/stremio-nuvio-german-providers:latest
+    # Uncomment the line below to build locally instead of pulling from GHCR:
+    # build: .
     container_name: stremio-nuvio-german-providers
     ports:
       # Default binds to localhost (recommended behind a reverse proxy like Caddy/nginx).

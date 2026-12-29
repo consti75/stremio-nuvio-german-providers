@@ -35,7 +35,31 @@ Das komplette Scraping-JavaScript und der optionale Stream-Proxy laufen auf **de
 - **Docker** + Docker Compose v2
 - Ein **kostenloser TMDB-API-Key** (`v3` 32-Hex-Key oder `v4` Read-Access-Token): <https://www.themoviedb.org/settings/api>
 
-### 1. Repository klonen & konfigurieren
+### Option A: Fertiges Docker-Image aus GHCR (empfohlen, ohne `git clone`)
+
+Das vorgefertigte Multi-Arch-Image (`linux/amd64`, `linux/arm64`) steht unter `ghcr.io/consti75/stremio-nuvio-german-providers:latest` bereit und lässt sich direkt in bestehende Docker-Compose-Stacks oder Portainer einbinden:
+
+```yaml
+services:
+  addon:
+    image: ghcr.io/consti75/stremio-nuvio-german-providers:latest
+    container_name: stremio-nuvio-german-providers
+    ports:
+      - "127.0.0.1:7000:7000" # Für direkten LAN-Zugriff ohne Reverse-Proxy: "7000:7000"
+    environment:
+      TMDB_API_KEY: dein_eigener_tmdb_api_key
+      PROXY_SECRET: ein_langer_zufaelliger_hex_string # z. B. mit `openssl rand -hex 32` erzeugen
+      # PUBLIC_URL: https://addon.example.com
+    restart: unless-stopped
+```
+
+Starten & prüfen:
+```bash
+docker compose up -d
+curl http://localhost:7000/health
+```
+
+### Option B: Repository klonen & mit `.env` starten (oder lokal bauen)
 ```bash
 git clone https://github.com/consti75/stremio-nuvio-german-providers.git
 cd stremio-nuvio-german-providers
@@ -49,9 +73,9 @@ PORT=7000
 PROXY_SECRET=ein_langer_zufaelliger_hex_string
 ```
 
-### 2. Bauen & starten
+Starten (zieht standardmäßig das fertige GHCR-Image; für einen lokalen Build `build: .` in `docker-compose.yml` einkommentieren und `--build` anhängen):
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
 Prüfen, ob alles läuft:
@@ -59,7 +83,7 @@ Prüfen, ob alles läuft:
 curl http://localhost:7000/health
 ```
 
-### 3. Einrichten & in Nuvio / Stremio hinzufügen
+### Einrichten & in Nuvio / Stremio hinzufügen
 > **Hinweis zum Port-Binding:** Standardmäßig bindet `docker-compose.yml` den Port sicherheitshalber nur an `127.0.0.1` (ideal hinter einem Reverse-Proxy wie Caddy/nginx).
 > Wenn du **ohne Reverse-Proxy** direkt über das lokale Netzwerk (LAN) zugreifen möchtest, trage einfach `BIND_HOST=0.0.0.0` in deiner `.env` ein und starte mit `docker compose up -d` neu – so musst du `docker-compose.yml` nicht ändern und spätere `git pull`-Updates bleiben konfliktfrei.
 
@@ -94,8 +118,13 @@ Setze in diesem Fall in `.env` am besten `PUBLIC_URL=https://addon.example.com`.
 
 ## Updaten
 
-Wenn du das Addon über `git clone` und Docker installiert hast, reichen im Projektordner zwei Befehle:
+**Mit vorgefertigtem GHCR-Image (Standard / Portainer):**
+```bash
+docker compose pull
+docker compose up -d
+```
 
+**Bei lokalem Build (via `git clone`):**
 ```bash
 git pull
 docker compose up -d --build
@@ -103,7 +132,6 @@ docker compose up -d --build
 
 - **Deine `.env` bleibt erhalten** (sie wird von Git ignoriert) – `TMDB_API_KEY`, `PROXY_SECRET`, `BIND_HOST` und weitere Einstellungen musst du nicht neu eintragen.
 - **In Stremio / Nuvio** funktioniert dein bestehender Addon-Link in der Regel direkt weiter. Nur wenn neue Provider oder Optionen hinzugekommen sind, die du ändern möchtest, öffne kurz `/configure` (bzw. `/c/<deine-config>/configure`) und erzeuge einen neuen Link.
-- **Falls als ZIP heruntergeladen:** Lade die neue Version herunter und kopiere die Dateien in deinen Projektordner, **ohne deine `.env` zu überschreiben**; danach `docker compose up -d --build` ausführen.
 - **Logs prüfen / Stoppen:** `docker compose logs -f` (Live-Logs) bzw. `docker compose down` (Container stoppen).
 
 ---
