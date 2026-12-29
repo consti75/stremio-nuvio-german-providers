@@ -35,7 +35,9 @@ export async function resolveEmbed(url, referer) {
         const host = url.split('/')[2].replace(/^www\./, '');
         return (await decoderFor(url)(url, referer)).filter(s => s.url).map(s => Object.assign(s, { host }));
     } catch (e) {
-        console.error(`[extractor] ${url}: ${e.message}`);
+        const c = e && e.cause;
+        const detail = c ? (c.code || c.message || '') : '';
+        console.error(`[extractor] ${url}: ${e.message}${detail && detail !== e.message ? ` (${detail})` : ''}`);
         return [];
     }
 }

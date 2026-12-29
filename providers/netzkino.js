@@ -87,7 +87,9 @@ function provider(getStreams2) {
         try {
           streams = (yield getStreams2(tmdbId, mediaType, season, episode)) || [];
         } catch (e) {
-          console.error(e.message);
+          const c = e && e.cause;
+          const detail = c ? c.code || c.message || "" : "";
+          console.error(detail && detail !== e.message ? `${e.message} (${detail})` : e.message);
         }
         if (running) yield new Promise((resolve) => idle.push(resolve));
         const rank = (lang) => lang === "Deutsch" ? 0 : /dt\. UT|OmU/.test(lang) ? 1 : 2;

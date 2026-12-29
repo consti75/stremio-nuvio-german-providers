@@ -30,6 +30,7 @@ Alle wichtigen Änderungen an diesem Projekt werden in dieser Datei dokumentiert
 - **Deutlich schnellere & stabilere Antworten:**
   - **Movie2k:** Neueste Links zuerst, Query-Duplikate entfernt, auf 40 eindeutige Links begrenzt und auf max. 10 parallele Hoster-Abfragen gedrosselt (verhindert DNS-/Socket-Überlastung und 30s-Timeouts).
   - **Per-Request-Timeout (8 s)** in `shared/http.js`, damit hängende tote Hoster (z. B. `mixdrop.co`) nicht mehr den gesamten Abruf bis zum 30s-Timeout blockieren.
+  - **Docker-/Node-Netzwerk-Stabilität:** `dns.setDefaultResultOrder('ipv4first')` gegen kaputtes Docker-IPv6, `UV_THREADPOOL_SIZE=16` für flüssigere parallele DNS-Lookups und detailliertere Log-Ausgaben (`e.cause.code`) bei Netzwerkfehlern.
   - Unlösbare Cloudflare-/CAPTCHA-Mirrors (`ds2video.com`, `netu.tv`, `hqq.tv`, `hqq.to`, `waaw.to`) werden direkt übersprungen.
 
 ---

@@ -66,7 +66,9 @@ export function provider(getStreams) {
             try {
                 streams = (await getStreams(tmdbId, mediaType, season, episode)) || [];
             } catch (e) {
-                console.error(e.message);
+                const c = e && e.cause;
+                const detail = c ? (c.code || c.message || '') : '';
+                console.error(detail && detail !== e.message ? `${e.message} (${detail})` : e.message);
             }
             if (running) await new Promise(resolve => idle.push(resolve));
             // German dub first, then German subtitles, then the rest; within a group the provider's own order stays

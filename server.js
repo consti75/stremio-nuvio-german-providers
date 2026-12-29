@@ -13,7 +13,12 @@
 //   GET|HEAD /ps/{payload}.{sig}.{ext}          stateless HMAC-signed proxy URL (HLS segments)
 //   GET  /health                                liveness + config summary
 
+const dns = require('dns');
 const http = require('http');
+
+if (typeof dns.setDefaultResultOrder === 'function') {
+    dns.setDefaultResultOrder('ipv4first');
+}
 
 const { installDnsFallback, probeSystemDns, getDnsFallbackStatus } = require('./lib/dnsFallback');
 const { loadProviders, providersForType } = require('./lib/providers');
