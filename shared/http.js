@@ -5,8 +5,8 @@ export const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 
 // answers once none is running. After DEADLINE_MS no new request starts, to stay clear of Nuvio's timeout.
 // Nuvio TV's fetch blocks, so a plugin's requests run one after the other and cannot be aborted, and it runs ten
 // plugins at a time: a slow one holds a slot the others wait for. The budget is what keeps that short.
-const DEADLINE_MS = 25000;
-const REQUEST_TIMEOUT_MS = 8000;
+const DEADLINE_MS = 18000;
+const REQUEST_TIMEOUT_MS = 6000;
 let running = 0, idle = [], deadline = Infinity;
 
 export function send(url, opts) {

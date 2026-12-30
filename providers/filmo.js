@@ -21,8 +21,8 @@ var __async = (__this, __arguments, generator) => {
 
 // shared/http.js
 var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
-var DEADLINE_MS = 25e3;
-var REQUEST_TIMEOUT_MS = 8e3;
+var DEADLINE_MS = 18e3;
+var REQUEST_TIMEOUT_MS = 6e3;
 var running = 0;
 var idle = [];
 var deadline = Infinity;
@@ -233,13 +233,24 @@ function jwplayer(script, base) {
 
 // shared/extractors/hosters.js
 var CryptoJS = require("crypto-js");
+function voeFetch(url, headers) {
+  return __async(this, null, function* () {
+    try {
+      return yield fetchPage(url, headers);
+    } catch (e) {
+      if (!/\bHTTP 503\b/.test(String(e && e.message))) throw e;
+      yield new Promise((r) => setTimeout(r, 400 + Math.floor(Math.random() * 500)));
+      return fetchPage(url, headers);
+    }
+  });
+}
 function voe(url, referer) {
   return __async(this, null, function* () {
-    let html = yield fetchPage(url, { Referer: referer || url });
+    let html = yield voeFetch(url, { Referer: referer || url });
     const redirect = html.match(/window\.location\.href\s*=\s*'([^']+)';/);
     if (redirect) {
       url = redirect[1];
-      html = yield fetchPage(url, { Referer: referer || url });
+      html = yield voeFetch(url, { Referer: referer || url });
     }
     const json = (html.match(/<script type="application\/json">([\s\S]*?)<\/script>/) || [])[1];
     if (!json) return [];
@@ -371,7 +382,7 @@ function sniff(url, referer) {
     const html = yield fetchPage(url, { Referer: referer || url });
     if (html.includes("/pass_md5/")) return dood(url);
     if (html.includes('"/api/stream"') && html.includes("filecode")) {
-      const d = yield getJson(origin(url) + "/api/stream", { method: "POST", body: JSON.stringify({ filecode: url.split("/").filter(Boolean).pop(), device: "web" }), headers: { "Content-Type": "application/json", Referer: url } });
+      const d = yield getJson(origin(url) + "/api/stream", { method: "POST", body: JSON.stringify({ filecode: url.split("?")[0].split("/").filter(Boolean).pop(), device: "web" }), headers: { "Content-Type": "application/json", Referer: url } });
       return d.streaming_url ? [{ url: d.streaming_url, quality: "auto", headers: { Referer: origin(url) + "/" } }] : [];
     }
     const blob = (html.match(/id="token-blob"[^>]*>([^<]*)</) || [])[1];
@@ -407,7 +418,7 @@ var HOSTS = [
   [vidoza, ["vidoza.net", "videzz.net"]],
   [streamtape, ["streamtape", "watchadsontape.com", "shavetape.cash"]]
 ];
-var BLOCKED = ["dood", "d000d.com", "vide0.net", "dsvplay.com", "dooodster.com", "doods.pro", "playmogo.com", "d0000d.com", "ds2play.com", "ds2video.com", "doodstream.com", "do7go.com", "netu.tv", "hqq.tv", "hqq.to", "waaw.to"];
+var BLOCKED = ["dood", "d000d.com", "vide0.net", "dsvplay.com", "dooodster.com", "doods.pro", "playmogo.com", "d0000d.com", "ds2play.com", "ds2video.com", "doodstream.com", "do7go.com", "myvidplay.com", "netu.tv", "hqq.tv", "hqq.to", "waaw.to", "byse", "goodstream.uno", "streamtapeadblock.art", "streamtapeadblockuser.xyz"];
 var hostOf = (url) => (url.match(/^https?:\/\/(?:www\.)?([^/:?#]+)/i) || [])[1] || "";
 var listed = (host, names) => names.some((n) => host === n || !n.includes(".") && host.includes(n));
 function decoderFor(url) {
@@ -432,7 +443,25 @@ function resolveEmbed(url, referer) {
 }
 
 // src/filmo/index.js
-var BASE = "https://filmo.to";
+var BASES = ["https://filmo.to", "http://45.10.243.23"];
+var activeBaseIdx = 0;
+function searchWithFallback(q) {
+  return __async(this, null, function* () {
+    let lastErr = null;
+    for (let offset = 0; offset < BASES.length; offset++) {
+      const idx = (activeBaseIdx + offset) % BASES.length;
+      const base = BASES[idx];
+      try {
+        const html = yield getText(`${base}/search?q=${encodeURIComponent(q)}`);
+        activeBaseIdx = idx;
+        return { base, html };
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error("all Filmo endpoints failed");
+  });
+}
 function moviePage(url) {
   return __async(this, null, function* () {
     const res = yield request(url);
@@ -445,16 +474,16 @@ function moviePage(url) {
     return { url, $, cookies, year };
   });
 }
-function embedUrl(payload, cookies) {
+function embedUrl(base, payload, cookies) {
   return __async(this, null, function* () {
     const cookie = Object.keys(cookies).map((k) => `${k}=${cookies[k]}`).join("; ");
     const headers = { "User-Agent": UA, Cookie: cookie };
-    const slug = JSON.parse(yield getText(`${BASE}/n`, {
+    const slug = JSON.parse(yield getText(`${base}/n`, {
       method: "POST",
       body: JSON.stringify({ p: payload }),
       headers: Object.assign({ "Content-Type": "application/json", "X-XSRF-TOKEN": decodeURIComponent(cookies["XSRF-TOKEN"] || "") }, headers)
     })).x;
-    const url = `${BASE}/n/${slug}`;
+    const url = `${base}/n/${slug}`;
     const res = yield send(url, { headers });
     if (res.url && res.url !== url) return res.url;
     return ((yield res.text()).match(/<a class="open" href="([^"]+)"/) || [])[1];
@@ -465,12 +494,16 @@ function getStreams(tmdbId, mediaType) {
     if (mediaType !== "movie") return [];
     try {
       const meta = yield getMeta(tmdbId, mediaType);
-      const titles = meta.titles.map(norm);
+      const normSeq = (s) => norm(s).replace(/\bii\b/g, "2").replace(/\biii\b/g, "3").replace(/\biv\b/g, "4");
+      const titles = meta.titles.map(normSeq);
+      let base = BASES[activeBaseIdx];
       let hit = null;
       for (const q of meta.titles) {
-        const $ = load(yield getText(`${BASE}/search?q=${encodeURIComponent(q)}`));
-        const urls = all($, "section.search-top-results article > a, a.movie-poster-grid-card").filter((a) => titles.includes(norm(a.find("[class*=__title]").text()))).map((a) => a.attr("href")).filter((u, i, arr) => u && arr.indexOf(u) === i).slice(0, 4);
-        const pages = yield Promise.all(urls.map((u) => moviePage(u.startsWith("http") ? u : BASE + u).catch(() => null)));
+        const res = yield searchWithFallback(q);
+        base = res.base;
+        const $ = load(res.html);
+        const urls = all($, "section.search-top-results article > a, a.movie-poster-grid-card").filter((a) => titles.includes(normSeq(a.find("[class*=__title]").text()))).map((a) => a.attr("href")).filter((u, i, arr) => u && arr.indexOf(u) === i).slice(0, 4);
+        const pages = yield Promise.all(urls.map((u) => moviePage(u.startsWith("http") ? u.replace(/^https?:\/\/[^/]+/, base) : base + u).catch(() => null)));
         hit = pickBest(pages.filter(Boolean).map((p) => Object.assign(p, { title: p.$(".primary-container h1").text().trim() })), meta);
         if (hit) break;
       }
@@ -483,8 +516,8 @@ function getStreams(tmdbId, mediaType) {
       const out = yield Promise.all(chips.map((chip) => __async(null, null, function* () {
         const label = chip.text().replace(/\s+/g, " ").trim();
         try {
-          const embed = yield embedUrl(chip.attr("data-p"), hit.cookies);
-          return (yield resolveEmbed(embed, BASE + "/")).map((s) => {
+          const embed = yield embedUrl(base, chip.attr("data-p"), hit.cookies);
+          return (yield resolveEmbed(embed, base + "/")).map((s) => {
             const q = s.quality !== "auto" ? s.quality : (label.match(/\d{3,4}p/) || [])[0] || "auto";
             return { name: "Filmo", title: `${s.host} \xB7 ${label}`, url: s.url, quality: q, headers: s.headers };
           });

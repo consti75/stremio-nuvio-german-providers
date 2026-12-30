@@ -26,11 +26,11 @@ async function requestWithFallback(pathBuilder) {
     throw lastErr || new Error('all Movie2k mirrors failed');
 }
 
-async function resolvePool(urls, referer, concurrency = 10) {
+async function resolvePool(urls, referer, concurrency = 8, maxStreams = 8) {
     const out = [];
     let idx = 0;
     const worker = async () => {
-        while (idx < urls.length) {
+        while (idx < urls.length && out.length < maxStreams) {
             const u = urls[idx++];
             const res = await resolveEmbed(u, referer);
             if (res && res.length) out.push(...res);
@@ -75,15 +75,15 @@ async function getStreams(tmdbId, mediaType, season, episode) {
         if (mediaType === 'tv') streams = streams.filter(s => +s.e === +episode);
         // Movie2k lists links chronologically (oldest/dead first, newest alive last) and repeats
         // identical embeds with ?pXX/?nnXX query suffixes. Walk newest-first, dedupe by base URL,
-        // cap to 40 unique embeds, and resolve with bounded concurrency to avoid flooding DNS/sockets.
+        // cap to 28 unique embeds, and stop once 8 working streams are resolved.
         const seen = new Set();
         const links = [];
-        for (let i = streams.length - 1; i >= 0 && links.length < 40; i--) {
+        for (let i = streams.length - 1; i >= 0 && links.length < 28; i--) {
             const u = absolute(streams[i].stream, usedBase + '/');
             const key = u.split('?')[0].toLowerCase();
             if (!seen.has(key)) { seen.add(key); links.push(u); }
         }
-        const resolved = await resolvePool(links, usedBase + '/', 10);
+        const resolved = await resolvePool(links, usedBase + '/', 8, 8);
         return resolved.map(s => ({
             name: 'Movie2k',
             title: `${s.host} · Deutsch${s.quality !== 'auto' ? ' · ' + s.quality : ''}`,

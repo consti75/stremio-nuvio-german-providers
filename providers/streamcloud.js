@@ -21,8 +21,8 @@ var __async = (__this, __arguments, generator) => {
 
 // shared/http.js
 var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
-var DEADLINE_MS = 25e3;
-var REQUEST_TIMEOUT_MS = 8e3;
+var DEADLINE_MS = 18e3;
+var REQUEST_TIMEOUT_MS = 6e3;
 var running = 0;
 var idle = [];
 var deadline = Infinity;
@@ -196,13 +196,24 @@ function jwplayer(script, base) {
 
 // shared/extractors/hosters.js
 var CryptoJS = require("crypto-js");
+function voeFetch(url, headers) {
+  return __async(this, null, function* () {
+    try {
+      return yield fetchPage(url, headers);
+    } catch (e) {
+      if (!/\bHTTP 503\b/.test(String(e && e.message))) throw e;
+      yield new Promise((r) => setTimeout(r, 400 + Math.floor(Math.random() * 500)));
+      return fetchPage(url, headers);
+    }
+  });
+}
 function voe(url, referer) {
   return __async(this, null, function* () {
-    let html = yield fetchPage(url, { Referer: referer || url });
+    let html = yield voeFetch(url, { Referer: referer || url });
     const redirect = html.match(/window\.location\.href\s*=\s*'([^']+)';/);
     if (redirect) {
       url = redirect[1];
-      html = yield fetchPage(url, { Referer: referer || url });
+      html = yield voeFetch(url, { Referer: referer || url });
     }
     const json = (html.match(/<script type="application\/json">([\s\S]*?)<\/script>/) || [])[1];
     if (!json) return [];
@@ -334,7 +345,7 @@ function sniff(url, referer) {
     const html = yield fetchPage(url, { Referer: referer || url });
     if (html.includes("/pass_md5/")) return dood(url);
     if (html.includes('"/api/stream"') && html.includes("filecode")) {
-      const d = yield getJson(origin(url) + "/api/stream", { method: "POST", body: JSON.stringify({ filecode: url.split("/").filter(Boolean).pop(), device: "web" }), headers: { "Content-Type": "application/json", Referer: url } });
+      const d = yield getJson(origin(url) + "/api/stream", { method: "POST", body: JSON.stringify({ filecode: url.split("?")[0].split("/").filter(Boolean).pop(), device: "web" }), headers: { "Content-Type": "application/json", Referer: url } });
       return d.streaming_url ? [{ url: d.streaming_url, quality: "auto", headers: { Referer: origin(url) + "/" } }] : [];
     }
     const blob = (html.match(/id="token-blob"[^>]*>([^<]*)</) || [])[1];
@@ -370,7 +381,7 @@ var HOSTS = [
   [vidoza, ["vidoza.net", "videzz.net"]],
   [streamtape, ["streamtape", "watchadsontape.com", "shavetape.cash"]]
 ];
-var BLOCKED = ["dood", "d000d.com", "vide0.net", "dsvplay.com", "dooodster.com", "doods.pro", "playmogo.com", "d0000d.com", "ds2play.com", "ds2video.com", "doodstream.com", "do7go.com", "netu.tv", "hqq.tv", "hqq.to", "waaw.to"];
+var BLOCKED = ["dood", "d000d.com", "vide0.net", "dsvplay.com", "dooodster.com", "doods.pro", "playmogo.com", "d0000d.com", "ds2play.com", "ds2video.com", "doodstream.com", "do7go.com", "myvidplay.com", "netu.tv", "hqq.tv", "hqq.to", "waaw.to", "byse", "goodstream.uno", "streamtapeadblock.art", "streamtapeadblockuser.xyz"];
 var hostOf = (url) => (url.match(/^https?:\/\/(?:www\.)?([^/:?#]+)/i) || [])[1] || "";
 var listed = (host, names) => names.some((n) => host === n || !n.includes(".") && host.includes(n));
 function decoderFor(url) {

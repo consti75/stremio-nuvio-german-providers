@@ -32,9 +32,10 @@ const {
     registerStreamUrl,
     handleProxyRequest,
     getPublicBaseUrl,
+    getProxyCacheStats,
 } = require('./lib/proxy');
 const {
-    probeStreams,
+    createLiveProber,
     getMediaInfo,
     formatSize,
     formatBitrate,
@@ -61,11 +62,11 @@ function envInt(name, fallback, min) {
 
 const PORT = envInt('PORT', 7000, 1);
 const HOST = process.env.HOST || '0.0.0.0';
-const OVERALL_TIMEOUT_MS = envInt('OVERALL_TIMEOUT_MS', 30000, 1000);
+const OVERALL_TIMEOUT_MS = envInt('OVERALL_TIMEOUT_MS', 20000, 1000);
 const CACHE_TTL_SECONDS = envInt('CACHE_TTL_SECONDS', 180, 0);
 const ADDON_ID = process.env.ADDON_ID || 'com.germanproviders.selfhosted';
 const ADDON_NAME = process.env.ADDON_NAME || 'German Providers (Self-Hosted)';
-const ADDON_VERSION = process.env.ADDON_VERSION || '1.4.0';
+const ADDON_VERSION = process.env.ADDON_VERSION || '1.5.0';
 
 const VALID_MODES = new Set(['hybrid', 'direct', 'proxy']);
 const DEFAULT_MODE = VALID_MODES.has((process.env.PROXY_MODE || '').toLowerCase())
@@ -407,6 +408,7 @@ function formatStreams(rawList, metaMap, cfg, baseUrl, mediaInfo) {
         if (!allowedLangs.has(lang.group)) continue;
 
         const probe = metaMap ? metaMap.get(absUrl) : null;
+        if (probe && probe.dead) continue;
         const res = getResolution(s, probe);
         const h = resHeight(res);
         if (cfg.minRes > 0 && h > 0 && h < cfg.minRes) continue;
@@ -479,34 +481,60 @@ function formatStreams(rawList, metaMap, cfg, baseUrl, mediaInfo) {
 // ---------------------------------------------------------------------------
 // Stream handling
 // ---------------------------------------------------------------------------
-async function fetchStreamsAndMeta(type, rawId) {
+async function fetchStreamsAndMeta(type, rawId, requestedProviderIds) {
     const { tmdbId, mediaType, season, episode, prefix, id } = await resolveMedia(rawId, type);
     if (!tmdbId) {
         log('no TMDB id for', type, rawId, '(prefix=' + prefix + ', id=' + id + ')');
         return { raw: [], metaMap: new Map(), mediaInfo: null };
     }
 
-    const cacheKey = mediaType + ':' + tmdbId + ':' + (season == null ? '' : season) + ':' + (episode == null ? '' : episode);
+    const allForType = providersForType(providers, mediaType);
+    if (allForType.length === 0) {
+        log('no providers for type', mediaType);
+        return { raw: [], metaMap: new Map(), mediaInfo: null };
+    }
+
+    const wantedSet = Array.isArray(requestedProviderIds) && requestedProviderIds.length
+        ? new Set(requestedProviderIds)
+        : null;
+    const active = wantedSet ? allForType.filter(p => wantedSet.has(p.id)) : allForType;
+    if (active.length === 0) {
+        return { raw: [], metaMap: new Map(), mediaInfo: null };
+    }
+
+    const isAllForType = active.length === allForType.length;
+    const baseCacheKey = mediaType + ':' + tmdbId + ':' + (season == null ? '' : season) + ':' + (episode == null ? '' : episode);
+    const cacheKey = isAllForType
+        ? baseCacheKey
+        : baseCacheKey + ':p=' + active.map(p => p.id).sort().join(',');
+
     if (CACHE_TTL_SECONDS > 0) {
-        const cached = streamCache.get(cacheKey);
+        // If all providers are already cached for this media, any subset can reuse it immediately
+        const cached = streamCache.get(baseCacheKey) || (!isAllForType ? streamCache.get(cacheKey) : null);
         if (cached) {
             log('cache hit', cacheKey, '(' + cached.raw.length + ' raw streams)');
             return cached;
         }
     }
 
-    const active = providersForType(providers, mediaType);
-    if (active.length === 0) {
-        log('no providers for type', mediaType);
-        return { raw: [], metaMap: new Map(), mediaInfo: null };
-    }
-
     const mediaPromise = getMediaInfo(tmdbId, mediaType, season, episode).catch(() => null);
+    const liveProber = createLiveProber();
 
     const results = new Array(active.length).fill(null);
     const jobs = active.map((p, i) =>
         p.mod.getStreams(tmdbId, mediaType, season, episode)
-            .then(s => { results[i] = Array.isArray(s) ? s : []; })
+            .then(s => {
+                const arr = Array.isArray(s) ? s : [];
+                results[i] = arr;
+                // Start probing immediately as each provider resolves (overlaps probing with slower providers)
+                for (const item of arr) {
+                    if (!item || !item.url) continue;
+                    const absUrl = resolveStreamUrl(item.url, item.headers, item.name);
+                    if (absUrl && /^https?:\/\//i.test(absUrl)) {
+                        liveProber.add(absUrl, item.headers);
+                    }
+                }
+            })
             .catch(e => { results[i] = []; console.error('[provider ' + p.id + '] ' + e.message); })
     );
     const started = Date.now();
@@ -540,10 +568,12 @@ async function fetchStreamsAndMeta(type, rawId) {
     const mediaInfo = (await Promise.race([mediaPromise, sleep(1500).then(() => null)])) || fallbackMedia;
     const runtimeSec = mediaInfo.runtimeSec;
     const probeStart = Date.now();
-    const metaMap = await probeStreams(raw, runtimeSec);
+    const metaMap = await liveProber.finish(runtimeSec);
     const probeMs = Date.now() - probeStart;
 
-    log('streams', type, rawId, '-> tmdb', tmdbId, ':', raw.length, 'raw in', scrapeMs + 'ms + probe', probeMs + 'ms (probed=' + metaMap.size + ', rt=' + (runtimeSec || '-') + 's)');
+    let deadCount = 0;
+    for (const v of metaMap.values()) { if (v && v.dead) deadCount++; }
+    log('streams', type, rawId, '-> tmdb', tmdbId, ':', raw.length, 'raw in', scrapeMs + 'ms + probeWait', probeMs + 'ms (probed=' + metaMap.size + (deadCount ? ', dead=' + deadCount : '') + ', providers=' + active.length + '/' + allForType.length + ', rt=' + (runtimeSec || '-') + 's)');
 
     const entry = { raw, metaMap, mediaInfo };
     if (CACHE_TTL_SECONDS > 0 && raw.length > 0) streamCache.set(cacheKey, entry);
@@ -622,6 +652,7 @@ const server = http.createServer((req, res) => {
             proxyAuth: PROXY_AUTH_TOKEN ? 'enabled' : 'off',
             dnsFallback: getDnsFallbackStatus(),
             egressProxy: getEgressProxyStatus(),
+            proxyCache: getProxyCacheStats(),
             uptimeSeconds: Math.round(process.uptime()),
         });
         return;
@@ -687,7 +718,7 @@ const server = http.createServer((req, res) => {
             rawId = m[2];
         }
         const baseUrl = getPublicBaseUrl(req);
-        fetchStreamsAndMeta(type, rawId)
+        fetchStreamsAndMeta(type, rawId, cfg.providers)
             .then(({ raw, metaMap, mediaInfo }) => {
                 const streams = formatStreams(raw, metaMap, cfg, baseUrl, mediaInfo);
                 sendJson(res, 200, { streams });

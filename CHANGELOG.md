@@ -4,6 +4,33 @@ Alle wichtigen Änderungen an diesem Projekt werden in dieser Datei dokumentiert
 
 ---
 
+## [1.5.0] – 2026-12-30
+
+### Neu
+- **Optionaler ausgehender SOCKS5-/HTTP-Proxy (#4, danke an @MrNutellaKeks):**
+  - Über `EGRESS_PROXY` (oder `ALL_PROXY` / `HTTPS_PROXY` / `HTTP_PROXY`) plus optionalem `NO_PROXY` läuft der gesamte ausgehende Traffic des Servers (Provider-Scraping, TMDB-Lookups, Probing und der eingebaute HLS-/MP4-Proxy) über einen SOCKS5- (`socks5://`, `socks5h://`) oder HTTP(S)-CONNECT-Proxy – ohne VPN-Sidecar.
+  - Ohne gesetzte Variable bleibt `fetch` unverändert direkt; ungültige Proxy-URLs brechen den Start sauber ab (kein stiller Direkt-Fallback). Status sichtbar unter `/health` (`egressProxy`).
+- **Smartes Proxy-Caching & HLS-Segment-Prefetching (`lib/proxy.js`):**
+  - Begrenzter In-Memory-LRU-Cache (`PROXY_CACHE_MB=64`, konfigurierbar) für VOD-HLS-Playlists (`.m3u8`), HLS-Segmente (`.ts`/`.m4s`, bis 8 MB) und kleine MP4-Range-Header/Seeks (bis 2 MB) – spürbar flüssigeres Streaming sowie sofortiges Zurückspulen ohne erneute Hoster-Abfrage.
+  - Automatisches Hintergrund-Prefetching der nächsten HLS-Segmente (`PROXY_PREFETCH_SEGMENTS=2`) inkl. In-Flight-Request-Coalescing und 1× Retry bei 5xx/Verbindungsabbruch.
+  - Stabile Segment-URLs (10-Minuten-Expiry-Fenster), VOD-`Cache-Control` (`private, max-age=300` statt `no-store`), 60s-DNS-Validierungs-Cache, 2-Min-Redirect-Ziel-Cache und 20s-Stall-Watchdog gegen hängende Hoster-Sockets.
+  - Fix in `guessExt()` / `rewritePlaylist()`, sodass HLS-Segmente unter `/hls/.../*.ts` (oder getarnten Segment-URLs) zuverlässig als `.ts` ausgeliefert und gecacht werden. Live-Statistiken unter `/health` (`proxyCache`).
+- **Offizielle Ersatzadressen & IP-Fallbacks für AniWorld und Filmo:**
+  - **AniWorld (`src/aniworld/index.js`):** Automatischer Fallback `https://aniworld.to` → `https://aniworld.cc` → `http://186.2.175.111`.
+  - **Filmo (`src/filmo/index.js`):** Automatischer Direkt-IP-Fallback `https://filmo.to` → `http://45.10.243.23`, fehlertoleranterer Fortsetzungs-Titelabgleich (`II` ↔ `2` usw.), Aufnahme von `filmo.to` in den DoH-Startup-Probe (`lib/dnsFallback.js`) sowie von `filmo` im „Nur Top-Provider“-Preset (`/configure`).
+
+### Performance & Fehlerbehebungen
+- **Deutlich schnellere Stream-Suche bei voller Provider-Abdeckung:**
+  - **TMDB-Request-Deduplizierung & 10-Min-Cache (`lib/tmdbAuth.js`):** 16 parallele Provider-Aufrufe teilen sich einen einzigen TMDB-Request.
+  - **Überlappendes Live-Probing (`lib/probe.js`, `server.js`):** Streams werden bereits im Hintergrund geprobt, sobald einzelne Provider fertig sind, statt erst nach Abschluss aller Provider.
+  - **Aktive Provider gezielt scrapen (`server.js`):** In `/configure` abgewählte Provider werden nicht mehr im Hintergrund mitgescrapt (bei allen aktiven Providern werden weiterhin alle abgefragt).
+  - **Movie2k Early-Stop & tote Hoster direkt überspringen:** Movie2k stoppt nach 8 gefundenen Streams (max. 28 Embeds); notorisch blockierte/tote Hosts (`myvidplay.com`, `byse`, `goodstream.uno`, `streamtapeadblock.*`) werden sofort übersprungen; Einzelrequest-Timeout auf `6 s` (`OVERALL_TIMEOUT_MS` auf `20 s`) gestrafft.
+  - **Tote Streams ausfiltern:** Beim Probing eindeutig als `HTTP 404` / `410` erkannte Stream-URLs werden ausgeblendet.
+- **VOE `HTTP 503`-Retry (`shared/extractors/hosters.js`):** Bei kurzzeitiger DDoS-Guard-Drosselung (`HTTP 503`) wartet der VOE-Extractor kurz (`400–900 ms` Jitter) und versucht den Abruf einmal erneut (behebt fehlende Filmo-/VOE-Streams bei parallelen Anfragen).
+- **Vidara `HTTP 400`-Fix (`shared/extractors/hosters.js`):** Query-Parameter wie `?nn1` werden vor dem `filecode` entfernt, sodass Vidara-Links (z. B. von Movie2k) wieder zuverlässig funktionieren.
+
+---
+
 ## [1.4.0] – 2026-12-29
 
 ### Neu

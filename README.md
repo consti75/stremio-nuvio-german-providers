@@ -178,6 +178,8 @@ docker compose up -d --build
 | `FALLBACK_PROXY` | `true` | Hängt bei Direkt-Streams einen `↻ Proxy`-Fallback an. |
 | `PROXY_SECRET` | *(zufällig)* | Persistentes HMAC-Secret für signierte Proxy-URLs. |
 | `PROXY_TTL_SECONDS` | `21600` | Gültigkeit von Proxy-Tokens (Sekunden). |
+| `PROXY_CACHE_MB` | `64` | RAM-LRU-Cache für VOD-HLS-Playlists, Segmente & kleine MP4-Ranges (MB, `0` = aus). |
+| `PROXY_PREFETCH_SEGMENTS` | `2` | Anzahl der nächsten HLS-Segmente, die im Hintergrund vorgeladen werden (`0` = aus). |
 | `PROXY_AUTH_TOKEN` | *(leer)* | Schützt `/configure`, `/manifest.json`, `/stream/...` hinter `/t/<TOKEN>/`. |
 | `CACHE_TTL_SECONDS` | `180` | Cache-Dauer für rohe Scrape-Ergebnisse (`0` = aus). |
 | `PROBE_METADATA` | `true` | Ermittelt Auflösung, Dateigröße & Bitrate automatisch. |
@@ -187,7 +189,7 @@ docker compose up -d --build
 | `PROVIDERS` | *(alle)* | Optionale Kommaliste aktiver Provider-IDs. |
 | `FORCE_PROXY_HOSTS` | *(leer)* | Kommaliste von Hosts, die immer über den Proxy laufen sollen. |
 | `FORCE_DIRECT_HOSTS` | *(leer)* | Kommaliste von Hosts, die immer direkt ausgeliefert werden sollen. |
-| `OVERALL_TIMEOUT_MS` | `30000` | Maximale Wartezeit auf alle Provider. |
+| `OVERALL_TIMEOUT_MS` | `20000` | Maximale Wartezeit auf alle Provider (ms). |
 | `ID_CACHE_TTL_DAYS` | `90` | Cache-Dauer für IMDb→TMDB-Zuordnungen. |
 | `ADDON_NAME` | `German Providers (Self-Hosted)` | Anzeigename des Addons in Stremio / Nuvio. |
 | `ADDON_ID` | `com.germanproviders.selfhosted` | Interne Addon-ID im Manifest. |
@@ -237,7 +239,7 @@ Stremio und Nuvio übergeben beim Aufruf meistens nur eine **IMDb-ID** (z. B. `t
 
 ## Entwicklung & Maintenance
 ```bash
-npm ci               # Abhängigkeiten (cheerio, crypto-js, esbuild)
+npm ci               # Abhängigkeiten (cheerio, crypto-js, undici, esbuild)
 node build.js        # src/<id>/index.js -> providers/<id>.js (esbuild)
 node check.js        # Offline-Self-Check der Extraktoren
 TMDB_API_KEY=... node test.js <provider> <tmdbId> <movie|tv> [staffel] [episode]
@@ -252,7 +254,8 @@ Nach Änderungen an `src/` oder `shared/`: `node build.js` ausführen und den Co
 - **Basis-Scraper (11 ursprüngliche Provider, Matching, Extraktoren):** portiert aus [`invalidpanda/nuvio-german-providers`](https://git.invalidpanda.dev/invalidpanda/nuvio-german-providers) (basiert auf [`Bnyro/GermanProviders`](https://github.com/Bnyro/GermanProviders) und [`recloudstream/cloudstream`](https://github.com/recloudstream/cloudstream), jeweils GPL-3.0).
 - **Eigene Erweiterungen in diesem Repository:**
   - Self-Hosted Stremio-/Nuvio-HTTP-Server (`server.js`, `lib/ids.js` inkl. Kitsu/MAL/AniList-Mapping, `lib/cache.js`, `lib/tmdbAuth.js`, `lib/providers.js`)
-  - Proxy-first Hybrid-System & HMAC-signierter HLS-/MP4-Proxy mit SSRF-Schutz (`lib/proxy.js`)
+  - Proxy-first Hybrid-System & HMAC-signierter HLS-/MP4-Proxy mit SSRF-Schutz, RAM-LRU-Cache & HLS-Segment-Prefetching (`lib/proxy.js`)
+  - Optionaler ausgehender SOCKS5-/HTTP-Proxy (`lib/egress.js`, beigesteuert von [@MrNutellaKeks](https://github.com/MrNutellaKeks))
   - Automatischer DoH-Fallback bei ISP-/CUII-DNS-Sperren (`lib/dnsFallback.js`)
   - Automatisches Metadaten-Probing für Auflösung, Dateigröße & Bitrate (`lib/probe.js`)
   - Interaktive `/configure`-Oberfläche mit URL-Konfiguration, Sortierung, Filtern, Duplikat-Filter & optionalem AIOStreams-Format (`lib/config.js`)
