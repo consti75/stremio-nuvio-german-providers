@@ -193,6 +193,27 @@ docker compose up -d --build
 | `ADDON_ID` | `com.germanproviders.selfhosted` | Interne Addon-ID im Manifest. |
 | `AUTO_DOH_FALLBACK` | `true` | Automatischer DoH-Fallback (`1.1.1.1`/`8.8.8.8`) nur für per ISP-DNS blockierte Domains. |
 | `AIOSTREAMS_FORMAT` | `false` | Standardmäßig AIOStreams-kompatibles Format (`description` + `behaviorHints`) ausgeben; auch pro URL auf `/configure` umschaltbar. |
+| `EGRESS_PROXY` | *(leer)* | Optionaler ausgehender Proxy für **alle** Server-Anfragen (Scraping + HLS/MP4-Proxy): `socks5://user:pass@host:1080`, `http://…` oder `https://…`. Alternativ `ALL_PROXY`/`HTTPS_PROXY`/`HTTP_PROXY`. |
+| `NO_PROXY` | *(leer)* | Kommaliste von Host-Suffixen, die den Proxy umgehen (z. B. `localhost,127.0.0.1,.lan`). |
+
+---
+
+## Ausgehender Proxy (SOCKS5 / HTTP)
+
+Wenn deine IP bei den Streaming-Seiten gedrosselt/blockiert wird oder du sie nicht preisgeben willst, kannst du den kompletten ausgehenden Traffic des Servers (Provider-Scraping **und** den eingebauten HLS-/MP4-Proxy) über einen Proxy schicken — z. B. den SOCKS5-Endpunkt deines VPN-Anbieters. Kein VPN-Sidecar nötig:
+
+```env
+# SOCKS5 (mit oder ohne Login) oder HTTP-CONNECT-Proxy
+EGRESS_PROXY=socks5://user:pass@proxy.example.com:1080
+# Optional: diese Hosts laufen direkt, ohne Proxy
+NO_PROXY=localhost,127.0.0.1
+```
+
+- Unterstützt `socks5://` (inkl. `socks5h://`), `http://` und `https://` (CONNECT). Zugangsdaten stehen in der URL.
+- Wird `EGRESS_PROXY` nicht gesetzt, gelten wie gewohnt `ALL_PROXY` / `HTTPS_PROXY` / `HTTP_PROXY`.
+- Ohne gesetzte Variable bleibt `fetch` unverändert direkt.
+- Der Status erscheint in `/health` unter `egressProxy`; eine ungültige Proxy-URL bricht den Start mit klarer Meldung ab, statt still direkt zu verbinden.
+- Hinweis: Der Proxy betrifft nur die ausgehenden Anfragen des Servers. Dein Zugriff auf `/manifest.json`, `/configure` usw. bleibt wie bisher über deine Domain/Traefik.
 
 ---
 

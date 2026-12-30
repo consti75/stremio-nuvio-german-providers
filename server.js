@@ -20,6 +20,7 @@ if (typeof dns.setDefaultResultOrder === 'function') {
     dns.setDefaultResultOrder('ipv4first');
 }
 
+const { installEgressProxy, getEgressProxyStatus } = require('./lib/egress');
 const { installDnsFallback, probeSystemDns, getDnsFallbackStatus } = require('./lib/dnsFallback');
 const { loadProviders, providersForType } = require('./lib/providers');
 const { resolveMedia } = require('./lib/ids');
@@ -44,6 +45,9 @@ const {
     renderConfigurePage,
 } = require('./lib/config');
 
+// Wrap fetch for the optional outbound proxy first, so the DoH fallback below
+// layers on top of it rather than the other way round.
+installEgressProxy();
 installDnsFallback();
 installTmdbAuth();
 
@@ -617,6 +621,7 @@ const server = http.createServer((req, res) => {
             cacheTtlSeconds: CACHE_TTL_SECONDS,
             proxyAuth: PROXY_AUTH_TOKEN ? 'enabled' : 'off',
             dnsFallback: getDnsFallbackStatus(),
+            egressProxy: getEgressProxyStatus(),
             uptimeSeconds: Math.round(process.uptime()),
         });
         return;
@@ -704,6 +709,11 @@ server.listen(PORT, HOST, () => {
     log('German Providers addon server v' + ADDON_VERSION + ' listening on ' + HOST + ':' + PORT);
     log('mode=' + DEFAULT_MODE + ', fallbackProxy=' + FALLBACK_PROXY + ', aiostreamsFormat=' + DEFAULT_AIOSTREAMS + ', proxyAuth=' + (PROXY_AUTH_TOKEN ? 'on' : 'off'));
     log('providers loaded: ' + providers.length + ' [' + providers.map(p => p.id).join(', ') + ']');
+    const egress = getEgressProxyStatus();
+    if (egress.enabled) {
+        log('egress proxy: ' + egress.kind + ' ' + egress.proxy + ' (from ' + egress.source + ')' +
+            (egress.noProxy ? ', bypass: ' + egress.noProxy.join(',') : ''));
+    }
     if (!TMDB_API_KEY) {
         console.warn('*** TMDB_API_KEY is not set — stream lookups will return no results. ***');
     }
